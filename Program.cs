@@ -1,161 +1,182 @@
-using System;
-using System.Drawing;
-using System.Runtime.InteropServices;
-using System.Windows.Forms;
+using System.Drawing.Drawing2D;
+using System.Reflection;
 
 namespace KITOREDUX;
 
 internal static class Program
 {
     [STAThread]
-    static void Main()
+    private static void Main()
     {
         ApplicationConfiguration.Initialize();
-        Application.Run(new OverlayForm());
+        Application.Run(new MainForm());
     }
 }
 
-public sealed class OverlayForm : Form
+internal sealed class MainForm : Form
 {
-    [DllImport("user32.dll")] private static extern bool RegisterHotKey(IntPtr hWnd, int id, uint fsModifiers, uint vk);
-    [DllImport("user32.dll")] private static extern bool UnregisterHotKey(IntPtr hWnd, int id);
-    private const int HOTKEY_ID = 1;
-    private const int WM_HOTKEY = 0x0312;
-    private const uint VK_F1 = 0x70;
-
-    private readonly Color bg = Color.FromArgb(17, 14, 27);
-    private readonly Color panel = Color.FromArgb(29, 23, 45);
-    private readonly Color purple = Color.FromArgb(158, 95, 255);
-    private readonly Panel content = new();
+    private readonly Panel contentPanel = new();
     private readonly Label pageTitle = new();
-    private string currentTab = "Визуал";
-    private bool hotkeyRegistered;
+    private readonly Dictionary<string, Button> navButtons = new();
+    private bool menuVisible = true;
 
-    public OverlayForm()
+    public MainForm()
     {
         Text = "KITOREDUX";
         StartPosition = FormStartPosition.CenterScreen;
-        Size = new Size(780, 520);
-        MinimumSize = new Size(650, 430);
+        Size = new Size(900, 590);
+        MinimumSize = new Size(760, 500);
         FormBorderStyle = FormBorderStyle.None;
         TopMost = true;
-        BackColor = bg;
-        BackgroundImage = LoadCatBackground();
-        BackgroundImageLayout = ImageLayout.Zoom;
-        Opacity = 0.96;
-        ShowInTaskbar = true;
         KeyPreview = true;
+        BackColor = Color.FromArgb(17, 14, 25);
+        DoubleBuffered = true;
 
-        var header = new Panel { Dock = DockStyle.Top, Height = 58, BackColor = Color.FromArgb(22, 17, 34) };
-        header.MouseDown += DragWindow;
-        var brand = new Label { Text = "KITOREDUX", ForeColor = Color.White, Font = new Font("Segoe UI", 16, FontStyle.Bold), AutoSize = true, Location = new Point(20, 14) };
-        brand.MouseDown += DragWindow;
-        var subtitle = new Label { Text = "OVERLAY  •  v1.0", ForeColor = Color.FromArgb(170, 155, 195), Font = new Font("Segoe UI", 8), AutoSize = true, Location = new Point(155, 23) };
-        subtitle.MouseDown += DragWindow;
-        var close = new Button { Text = "×", ForeColor = Color.White, BackColor = Color.FromArgb(65, 36, 82), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 15), Size = new Size(42, 34), Location = new Point(Width - 58, 12), Anchor = AnchorStyles.Top | AnchorStyles.Right };
+        var root = new Panel { Dock = DockStyle.Fill, BackColor = Color.FromArgb(20, 16, 30) };
+        Controls.Add(root);
+
+        var header = new Panel { Dock = DockStyle.Top, Height = 62, BackColor = Color.FromArgb(27, 21, 41) };
+        root.Controls.Add(header);
+        var logo = new Label
+        {
+            Text = "KITOREDUX", AutoSize = true, Location = new Point(22, 18),
+            ForeColor = Color.White, Font = new Font("Segoe UI", 17, FontStyle.Bold)
+        };
+        header.Controls.Add(logo);
+        var subtitle = new Label
+        {
+            Text = "VISUAL OVERLAY  •  F1 — показать / скрыть", AutoSize = true,
+            Location = new Point(190, 25), ForeColor = Color.FromArgb(164, 146, 190),
+            Font = new Font("Segoe UI", 9)
+        };
+        header.Controls.Add(subtitle);
+        var close = new Button
+        {
+            Text = "✕", Dock = DockStyle.Right, Width = 54, FlatStyle = FlatStyle.Flat,
+            ForeColor = Color.White, BackColor = Color.FromArgb(52, 31, 69), Font = new Font("Segoe UI", 12, FontStyle.Bold)
+        };
         close.FlatAppearance.BorderSize = 0;
         close.Click += (_, _) => Close();
-        header.Controls.AddRange(new Control[] { brand, subtitle, close });
+        header.Controls.Add(close);
 
-        var sidebar = new FlowLayoutPanel { Dock = DockStyle.Left, Width = 172, FlowDirection = FlowDirection.TopDown, Padding = new Padding(12, 18, 8, 8), BackColor = Color.FromArgb(22, 17, 34), WrapContents = false };
-        foreach (var tab in new[] { "Звуки", "Мир", "Визуал", "Интерфейс", "О проекте" })
+        var side = new Panel { Dock = DockStyle.Left, Width = 190, BackColor = Color.FromArgb(24, 19, 36), Padding = new Padding(12, 18, 12, 12) };
+        root.Controls.Add(side);
+        string[] tabs = { "Главная", "Звуки", "Мир", "Визуал", "Интерфейс", "О проекте" };
+        int y = 8;
+        foreach (var tab in tabs)
         {
-            var b = new Button { Text = tab, Width = 145, Height = 42, Margin = new Padding(0, 0, 0, 9), FlatStyle = FlatStyle.Flat, ForeColor = Color.White, BackColor = panel, Font = new Font("Segoe UI", 10) };
-            b.FlatAppearance.BorderColor = Color.FromArgb(62, 47, 86);
-            b.Click += (_, _) => ShowTab(tab);
-            sidebar.Controls.Add(b);
+            var button = new Button
+            {
+                Text = tab, Tag = tab, Location = new Point(8, y), Size = new Size(162, 42),
+                FlatStyle = FlatStyle.Flat, TextAlign = ContentAlignment.MiddleLeft,
+                Padding = new Padding(12, 0, 0, 0), BackColor = tab == "Главная" ? Color.FromArgb(105, 61, 150) : Color.FromArgb(35, 28, 50),
+                ForeColor = Color.White, Font = new Font("Segoe UI", 10, FontStyle.Bold), Cursor = Cursors.Hand
+            };
+            button.FlatAppearance.BorderSize = 0;
+            button.Click += (_, _) => SelectTab(tab);
+            side.Controls.Add(button);
+            navButtons[tab] = button;
+            y += 50;
         }
 
-        content.Dock = DockStyle.Fill;
-        content.Padding = new Padding(24);
-        content.BackColor = Color.Transparent;
-        pageTitle.Text = currentTab;
-        pageTitle.ForeColor = Color.White;
-        pageTitle.Font = new Font("Segoe UI", 20, FontStyle.Bold);
+        contentPanel.Dock = DockStyle.Fill;
+        contentPanel.Padding = new Padding(28);
+        contentPanel.BackgroundImage = LoadCatBackground();
+        contentPanel.BackgroundImageLayout = ImageLayout.Stretch;
+        contentPanel.BackColor = Color.FromArgb(29, 23, 42);
+        root.Controls.Add(contentPanel);
+
         pageTitle.AutoSize = true;
-        pageTitle.Location = new Point(24, 22);
-        content.Controls.Add(pageTitle);
+        pageTitle.Location = new Point(28, 28);
+        pageTitle.ForeColor = Color.White;
+        pageTitle.Font = new Font("Segoe UI", 24, FontStyle.Bold);
+        contentPanel.Controls.Add(pageTitle);
+        SelectTab("Главная");
 
-        Controls.Add(content);
-        Controls.Add(sidebar);
-        Controls.Add(header);
-        ShowTab(currentTab);
+        KeyDown += (_, e) =>
+        {
+            if (e.KeyCode == Keys.Escape) Close();
+        };
+        NativeMethods.RegisterHotKey(Handle, 1, 0, (uint)Keys.F1);
+
+        header.MouseDown += DragWindow;
+        logo.MouseDown += DragWindow;
+        subtitle.MouseDown += DragWindow;
     }
 
-    protected override void OnShown(EventArgs e)
-    {
-        base.OnShown(e);
-        hotkeyRegistered = RegisterHotKey(Handle, HOTKEY_ID, 0, VK_F1);
-        if (!hotkeyRegistered)
-            MessageBox.Show("Не удалось зарегистрировать F1. Возможно, клавиша уже занята другой программой.", "KITOREDUX", MessageBoxButtons.OK, MessageBoxIcon.Information);
-    }
-
+    // This method is intentionally present: it fixes the previous build error.
     protected override void WndProc(ref Message m)
     {
-        if (m.Msg == WM_HOTKEY && m.WParam.ToInt32() == HOTKEY_ID)
+        if (m.Msg == 0x0312 && m.WParam == (IntPtr)1)
         {
-            Visible = !Visible;
-            if (Visible) { TopMost = true; Activate(); }
+            menuVisible = !menuVisible;
+            if (menuVisible) { Show(); WindowState = FormWindowState.Normal; Activate(); }
+            else Hide();
         }
         base.WndProc(ref m);
     }
 
     protected override void OnFormClosed(FormClosedEventArgs e)
     {
-        if (hotkeyRegistered) UnregisterHotKey(Handle, HOTKEY_ID);
+        NativeMethods.UnregisterHotKey(Handle, 1);
         base.OnFormClosed(e);
     }
 
-    private void ShowTab(string tab)
+    private static Image? LoadCatBackground()
     {
-        currentTab = tab;
-        content.Controls.Clear();
-        pageTitle.Text = tab;
-        content.Controls.Add(pageTitle);
-
-        if (tab == "О проекте")
-        {
-            AddInfo("KITOREDUX Overlay", "Версия 1.0\nОтдельное окно поверх других приложений.\nГорячая клавиша: F1 — показать / скрыть.\n\nМеню не подключается к игровому процессу и не меняет его.");
-            return;
-        }
-
-        string[] lines = tab switch
-        {
-            "Звуки" => new[] { "Звуковые уведомления", "Звук интерфейса", "Тихий режим" },
-            "Мир" => new[] { "Оформление раздела мира", "Показывать подсказки", "Компактный вид" },
-            "Визуал" => new[] { "Анимация интерфейса", "Подсветка активной вкладки", "Полупрозрачное окно" },
-            _ => new[] { "Запуск вместе с Windows", "Запоминать положение окна", "Показывать подсказку F1" }
-        };
-
-        int y = 95;
-        foreach (var line in lines)
-        {
-            var row = new Panel { Location = new Point(24, y), Size = new Size(Math.Max(360, content.ClientSize.Width - 65), 58), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right, BackColor = panel };
-            var label = new Label { Text = line, ForeColor = Color.White, Font = new Font("Segoe UI", 10), AutoSize = true, Location = new Point(16, 18) };
-            var toggle = new CheckBox { Text = "Вкл.", ForeColor = Color.FromArgb(205, 190, 230), AutoSize = true, Checked = true, Location = new Point(row.Width - 78, 18), Anchor = AnchorStyles.Top | AnchorStyles.Right };
-            row.Controls.Add(label);
-            row.Controls.Add(toggle);
-            content.Controls.Add(row);
-            y += 70;
-        }
-        var note = new Label { Text = "Это настройки внешнего интерфейса KITOREDUX.", ForeColor = Color.FromArgb(160, 145, 185), Font = new Font("Segoe UI", 9), AutoSize = true, Location = new Point(24, y + 6) };
-        content.Controls.Add(note);
+        const string resourceName = "KITOREDUX.Assets.cat-background.png";
+        using Stream? stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(resourceName);
+        if (stream is null) return null;
+        using var memory = new MemoryStream();
+        stream.CopyTo(memory);
+        memory.Position = 0;
+        using var image = Image.FromStream(memory);
+        return new Bitmap(image);
     }
 
-    private void AddInfo(string title, string body)
+    private void SelectTab(string tab)
     {
-        var card = new Panel { Location = new Point(24, 95), Size = new Size(Math.Max(360, content.ClientSize.Width - 65), 230), BackColor = panel, Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
-        var h = new Label { Text = title, ForeColor = Color.FromArgb(190, 150, 255), Font = new Font("Segoe UI", 14, FontStyle.Bold), AutoSize = true, Location = new Point(18, 18) };
-        var t = new Label { Text = body, ForeColor = Color.White, Font = new Font("Segoe UI", 10), AutoSize = true, Location = new Point(18, 58) };
-        card.Controls.Add(h); card.Controls.Add(t); content.Controls.Add(card);
+        pageTitle.Text = tab;
+        foreach (var pair in navButtons)
+            pair.Value.BackColor = pair.Key == tab ? Color.FromArgb(105, 61, 150) : Color.FromArgb(35, 28, 50);
+
+        foreach (Control control in contentPanel.Controls.Cast<Control>().ToArray())
+            if (!ReferenceEquals(control, pageTitle)) control.Dispose();
+
+        var description = tab switch
+        {
+            "Главная" => "Добро пожаловать в KITOREDUX.\nЭто отдельное визуальное окно настроек.",
+            "Звуки" => "Раздел звуковых настроек интерфейса.\nПараметры пока демонстрационные.",
+            "Мир" => "Раздел настроек отображения мира.\nПараметры пока демонстрационные.",
+            "Визуал" => "Настройки внешнего вида самого интерфейса.",
+            "Интерфейс" => "Горячая клавиша: F1 — скрыть или показать окно.\nEsc — закрыть приложение.",
+            _ => "KITOREDUX — отдельный визуальный overlay.\nНе внедряется в игру, не читает её память и не меняет игровой процесс."
+        };
+        var text = new Label
+        {
+            Text = description, AutoSize = true, MaximumSize = new Size(590, 0),
+            Location = new Point(32, 92), ForeColor = Color.FromArgb(225, 216, 238),
+            Font = new Font("Segoe UI", 12), BackColor = Color.Transparent
+        };
+        contentPanel.Controls.Add(text);
     }
 
     private void DragWindow(object? sender, MouseEventArgs e)
     {
         if (e.Button != MouseButtons.Left) return;
-        ReleaseCapture();
-        SendMessage(Handle, 0xA1, (IntPtr)2, IntPtr.Zero);
+        NativeMethods.ReleaseCapture();
+        NativeMethods.SendMessage(Handle, 0xA1, (IntPtr)0x2, IntPtr.Zero);
     }
-    [DllImport("user32.dll")] private static extern bool ReleaseCapture();
-    [DllImport("user32.dll")] private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
+}
+
+internal static class NativeMethods
+{
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    internal static extern bool RegisterHotKey(IntPtr hWnd, int id, uint fsModifiers, uint vk);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    internal static extern bool UnregisterHotKey(IntPtr hWnd, int id);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    internal static extern bool ReleaseCapture();
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    internal static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
 }

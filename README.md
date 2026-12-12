@@ -1,19 +1,16 @@
-KITOREDUX Overlay — исходный проект
+# KITOREDUX
 
-Сборка:
-1. На компьютере разработчика установите .NET 8 SDK для Windows.
-2. Запустите publish.bat.
-3. Готовый переносимый файл: publish\KITOREDUX.exe
+A standalone Windows Forms visual overlay demo. It does not inject into a game, inspect process memory, or alter gameplay.
 
-У пользователей .NET устанавливать не требуется: публикация self-contained.
-Оверлей — обычное отдельное окно Windows поверх других окон, F1 показывает/скрывает.
-Он не внедряется в игру, не читает её память и не изменяет игровой процесс.
+## Build on GitHub
+1. Upload the contents of this folder to the root of your GitHub repository (keep `.github/workflows/build.yml`).
+2. Open **Actions** → **Build KITOREDUX** → **Run workflow**.
+3. When the run succeeds, open it and download the `KITOREDUX-windows-x64` artifact.
 
-Примечание: в этой версии фон — тёмный градиентный стиль интерфейса. Чтобы встроить именно исходную фотографию кота, добавьте её в Assets\cat-background.webp и настройте отрисовку изображения в проекте.
+The artifact contains a self-contained Windows x64 executable; users do not need to install .NET separately.
 
+## Controls
+- F1: hide/show the window
+- Esc: close
 
-Сборка без установки .NET на своём компьютере (через GitHub Actions):
-1. Создайте GitHub-репозиторий и загрузите туда содержимое этой папки.
-2. Откройте вкладку Actions.
-3. Выберите workflow "Build KITOREDUX" и нажмите Run workflow (или дождитесь сборки после push).
-4. После успешной сборки скачайте artifact "KITOREDUX-windows-x64". Внутри будет KITOREDUX.exe.
+The cat background is optional. If the embedded resource is missing, the app uses the dark purple background instead.
