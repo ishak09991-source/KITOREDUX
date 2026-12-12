@@ -1,16 +1,25 @@
-# KITOREDUX
+# KITOREDUX 1.0.0
 
-A standalone Windows Forms visual overlay demo. It does not inject into a game, inspect process memory, or alter gameplay.
+Black & Purple Edition — отдельное визуальное приложение Windows.
 
-## Build on GitHub
-1. Upload the contents of this folder to the root of your GitHub repository (keep `.github/workflows/build.yml`).
-2. Open **Actions** → **Build KITOREDUX** → **Run workflow**.
-3. When the run succeeds, open it and download the `KITOREDUX-windows-x64` artifact.
+## Сборка
 
-The artifact contains a self-contained Windows x64 executable; users do not need to install .NET separately.
+GitHub Actions автоматически собирает self-contained папку для Windows x64. В артефакте будут EXE, DLL и другие runtime-файлы .NET, а также Config/config.json.
 
-## Controls
-- F1: hide/show the window
-- Esc: close
+## Запуск
 
-The cat background is optional. If the embedded resource is missing, the app uses the dark purple background instead.
+Распакуйте весь артефакт в одну папку и запускайте `KITOREDUX.exe`. Не переносите EXE отдельно от остальных файлов.
+
+## Управление
+
+- F1 — показать/скрыть окно.
+- Esc — закрыть приложение.
+- Перетаскивание окна — за верхнюю панель.
+
+## Конфигурация
+
+Пользовательские настройки хранятся в `Config/config.json` рядом с приложением.
+
+## Безопасность и назначение
+
+KITOREDUX — самостоятельное окно интерфейса. Оно не внедряется в процессы игр, не читает игровую память и не изменяет игровой процесс. Никаких драйверов для работы не требуется.

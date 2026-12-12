@@ -1,5 +1,6 @@
 using System.Drawing.Drawing2D;
 using System.Reflection;
+using System.Text.Json;
 
 namespace KITOREDUX;
 
@@ -13,101 +14,107 @@ internal static class Program
     }
 }
 
+internal sealed class UserConfig
+{
+    public string Theme { get; set; } = "BlackPurple";
+    public string Accent { get; set; } = "Purple";
+    public bool ShowCatBackground { get; set; } = true;
+    public int WindowOpacity { get; set; } = 100;
+    public bool StartVisible { get; set; } = true;
+    public bool InterfaceSounds { get; set; } = false;
+}
+
 internal sealed class MainForm : Form
 {
-    private readonly Panel contentPanel = new();
-    private readonly Label pageTitle = new();
     private readonly Dictionary<string, Button> navButtons = new();
+    private readonly Panel content = new();
+    private readonly Label title = new();
+    private readonly UserConfig config;
     private bool menuVisible = true;
+    private const int HotkeyId = 1;
+    private static readonly Color Purple = Color.FromArgb(139, 92, 246);
+    private static readonly Color Panel = Color.FromArgb(25, 20, 38);
+    private static readonly Color Panel2 = Color.FromArgb(38, 29, 55);
 
     public MainForm()
     {
+        config = LoadConfig();
         Text = "KITOREDUX";
         StartPosition = FormStartPosition.CenterScreen;
-        Size = new Size(900, 590);
-        MinimumSize = new Size(760, 500);
+        Size = new Size(1000, 650);
+        MinimumSize = new Size(850, 560);
         FormBorderStyle = FormBorderStyle.None;
         TopMost = true;
         KeyPreview = true;
-        BackColor = Color.FromArgb(17, 14, 25);
+        BackColor = Panel;
         DoubleBuffered = true;
+        Opacity = Math.Clamp(config.WindowOpacity, 60, 100) / 100.0;
 
-        var root = new Panel { Dock = DockStyle.Fill, BackColor = Color.FromArgb(20, 16, 30) };
-        Controls.Add(root);
-
-        var header = new Panel { Dock = DockStyle.Top, Height = 62, BackColor = Color.FromArgb(27, 21, 41) };
-        root.Controls.Add(header);
-        var logo = new Label
-        {
-            Text = "KITOREDUX", AutoSize = true, Location = new Point(22, 18),
-            ForeColor = Color.White, Font = new Font("Segoe UI", 17, FontStyle.Bold)
-        };
+        var header = new Panel { Dock = DockStyle.Top, Height = 68, BackColor = Color.FromArgb(22, 17, 34) };
+        Controls.Add(header);
+        var logo = new Label { Text = "KITOREDUX", AutoSize = true, Location = new Point(24, 15), ForeColor = Color.White, Font = new Font("Segoe UI", 19, FontStyle.Bold) };
         header.Controls.Add(logo);
-        var subtitle = new Label
-        {
-            Text = "VISUAL OVERLAY  •  F1 — показать / скрыть", AutoSize = true,
-            Location = new Point(190, 25), ForeColor = Color.FromArgb(164, 146, 190),
-            Font = new Font("Segoe UI", 9)
-        };
-        header.Controls.Add(subtitle);
-        var close = new Button
-        {
-            Text = "✕", Dock = DockStyle.Right, Width = 54, FlatStyle = FlatStyle.Flat,
-            ForeColor = Color.White, BackColor = Color.FromArgb(52, 31, 69), Font = new Font("Segoe UI", 12, FontStyle.Bold)
-        };
-        close.FlatAppearance.BorderSize = 0;
+        var sub = new Label { Text = "BLACK & PURPLE EDITION   •   F1 — SHOW / HIDE", AutoSize = true, Location = new Point(205, 27), ForeColor = Color.FromArgb(177, 157, 205), Font = new Font("Segoe UI", 9) };
+        header.Controls.Add(sub);
+        var close = MakeHeaderButton("×", 54);
+        close.Dock = DockStyle.Right;
         close.Click += (_, _) => Close();
         header.Controls.Add(close);
+        var minimize = MakeHeaderButton("—", 48);
+        minimize.Dock = DockStyle.Right;
+        minimize.Click += (_, _) => Hide();
+        header.Controls.Add(minimize);
 
-        var side = new Panel { Dock = DockStyle.Left, Width = 190, BackColor = Color.FromArgb(24, 19, 36), Padding = new Padding(12, 18, 12, 12) };
-        root.Controls.Add(side);
-        string[] tabs = { "Главная", "Звуки", "Мир", "Визуал", "Интерфейс", "О проекте" };
-        int y = 8;
+        var sidebar = new Panel { Dock = DockStyle.Left, Width = 205, BackColor = Color.FromArgb(19, 15, 29), Padding = new Padding(13, 20, 13, 12) };
+        Controls.Add(sidebar);
+        string[] tabs = { "Главная", "Звуки", "Мир", "Визуал", "Интерфейс", "Настройки", "О проекте" };
+        int y = 10;
         foreach (var tab in tabs)
         {
-            var button = new Button
-            {
-                Text = tab, Tag = tab, Location = new Point(8, y), Size = new Size(162, 42),
-                FlatStyle = FlatStyle.Flat, TextAlign = ContentAlignment.MiddleLeft,
-                Padding = new Padding(12, 0, 0, 0), BackColor = tab == "Главная" ? Color.FromArgb(105, 61, 150) : Color.FromArgb(35, 28, 50),
-                ForeColor = Color.White, Font = new Font("Segoe UI", 10, FontStyle.Bold), Cursor = Cursors.Hand
-            };
-            button.FlatAppearance.BorderSize = 0;
-            button.Click += (_, _) => SelectTab(tab);
-            side.Controls.Add(button);
-            navButtons[tab] = button;
-            y += 50;
+            var b = new Button { Text = "   " + tab, Tag = tab, Location = new Point(8, y), Size = new Size(178, 43), FlatStyle = FlatStyle.Flat, TextAlign = ContentAlignment.MiddleLeft, BackColor = tab == "Главная" ? Purple : Panel2, ForeColor = Color.White, Font = new Font("Segoe UI", 10, FontStyle.Bold), Cursor = Cursors.Hand };
+            b.FlatAppearance.BorderSize = 0;
+            b.FlatAppearance.MouseOverBackColor = Color.FromArgb(87, 58, 128);
+            b.Click += (_, _) => SelectTab(tab);
+            sidebar.Controls.Add(b);
+            navButtons[tab] = b;
+            y += 51;
         }
+        var footer = new Label { Text = "VERSION 1.0.0\nLOCAL CONFIG", AutoSize = true, Location = new Point(18, 535), ForeColor = Color.FromArgb(130, 113, 154), Font = new Font("Segoe UI", 8) };
+        sidebar.Controls.Add(footer);
 
-        contentPanel.Dock = DockStyle.Fill;
-        contentPanel.Padding = new Padding(28);
-        contentPanel.BackgroundImage = LoadCatBackground();
-        contentPanel.BackgroundImageLayout = ImageLayout.Stretch;
-        contentPanel.BackColor = Color.FromArgb(29, 23, 42);
-        root.Controls.Add(contentPanel);
-
-        pageTitle.AutoSize = true;
-        pageTitle.Location = new Point(28, 28);
-        pageTitle.ForeColor = Color.White;
-        pageTitle.Font = new Font("Segoe UI", 24, FontStyle.Bold);
-        contentPanel.Controls.Add(pageTitle);
+        content.Dock = DockStyle.Fill;
+        content.Padding = new Padding(30);
+        content.BackgroundImage = config.ShowCatBackground ? LoadCatBackground() : null;
+        content.BackgroundImageLayout = ImageLayout.Stretch;
+        content.BackColor = Color.FromArgb(28, 22, 42);
+        Controls.Add(content);
+        content.BringToFront();
+        sidebar.BringToFront();
+        header.BringToFront();
+        title.AutoSize = true;
+        title.Location = new Point(30, 25);
+        title.ForeColor = Color.White;
+        title.Font = new Font("Segoe UI", 25, FontStyle.Bold);
+        content.Controls.Add(title);
         SelectTab("Главная");
-
-        KeyDown += (_, e) =>
-        {
-            if (e.KeyCode == Keys.Escape) Close();
-        };
-        NativeMethods.RegisterHotKey(Handle, 1, 0, (uint)Keys.F1);
 
         header.MouseDown += DragWindow;
         logo.MouseDown += DragWindow;
-        subtitle.MouseDown += DragWindow;
+        sub.MouseDown += DragWindow;
+        Shown += (_, _) => NativeMethods.RegisterHotKey(Handle, HotkeyId, 0, (uint)Keys.F1);
+        KeyDown += (_, e) => { if (e.KeyCode == Keys.Escape) Close(); };
     }
 
-    // This method is intentionally present: it fixes the previous build error.
+    private static Button MakeHeaderButton(string text, int width)
+    {
+        var b = new Button { Text = text, Width = width, FlatStyle = FlatStyle.Flat, ForeColor = Color.White, BackColor = Panel2, Font = new Font("Segoe UI", 13, FontStyle.Bold), Cursor = Cursors.Hand };
+        b.FlatAppearance.BorderSize = 0;
+        return b;
+    }
+
     protected override void WndProc(ref Message m)
     {
-        if (m.Msg == 0x0312 && m.WParam == (IntPtr)1)
+        if (m.Msg == 0x0312 && m.WParam == (IntPtr)HotkeyId)
         {
             menuVisible = !menuVisible;
             if (menuVisible) { Show(); WindowState = FormWindowState.Normal; Activate(); }
@@ -118,8 +125,98 @@ internal sealed class MainForm : Form
 
     protected override void OnFormClosed(FormClosedEventArgs e)
     {
-        NativeMethods.UnregisterHotKey(Handle, 1);
+        NativeMethods.UnregisterHotKey(Handle, HotkeyId);
         base.OnFormClosed(e);
+    }
+
+    private void SelectTab(string tab)
+    {
+        title.Text = tab;
+        foreach (var pair in navButtons) pair.Value.BackColor = pair.Key == tab ? Purple : Panel2;
+        foreach (Control c in content.Controls.Cast<Control>().ToArray()) if (!ReferenceEquals(c, title)) { content.Controls.Remove(c); c.Dispose(); }
+        switch (tab)
+        {
+            case "Главная":
+                AddText("Добро пожаловать в KITOREDUX", 88, 14, true);
+                AddText("Тёмный интерфейс • фиолетовые акценты • твой кот на фоне", 132, 11);
+                AddInfoCard("БЫСТРЫЙ ДОСТУП", "F1  —  показать / скрыть меню\nESC  —  закрыть приложение", 190);
+                AddInfoCard("КОНФИГУРАЦИЯ", "Настройки интерфейса сохраняются локально в Config\\config.json", 310);
+                break;
+            case "Звуки":
+                AddText("Звуковые эффекты интерфейса", 92, 13);
+                AddToggle("Звуки интерфейса", config.InterfaceSounds, v => { config.InterfaceSounds = v; SaveConfig(); });
+                AddText("Пока это настройка интерфейса; игровые звуки приложение не изменяет.", 180, 10);
+                break;
+            case "Мир":
+                AddText("Визуальные параметры окна", 92, 13);
+                AddText("Этот раздел управляет только оформлением KITOREDUX.", 137, 10);
+                AddToggle("Показывать фон с котом", config.ShowCatBackground, v => { config.ShowCatBackground = v; content.BackgroundImage = v ? LoadCatBackground() : null; SaveConfig(); });
+                break;
+            case "Визуал":
+                AddText("Оформление KITOREDUX", 92, 13);
+                AddText("Тема: Black & Purple Edition", 140, 11);
+                AddInfoCard("ЦВЕТОВАЯ ПАЛИТРА", "Чёрный фон\nТёмно-фиолетовые панели\nНеоновые фиолетовые акценты", 190);
+                break;
+            case "Интерфейс":
+                AddText("Управление окном", 92, 13);
+                AddInfoCard("ГОРЯЧИЕ КЛАВИШИ", "F1  —  показать / скрыть\nESC  —  закрыть приложение", 145);
+                AddText("Окно можно перемещать за верхнюю панель.", 270, 10);
+                break;
+            case "Настройки":
+                AddText("Локальные настройки", 92, 13);
+                AddText("Файл: Config\\config.json", 140, 11);
+                var reset = new Button { Text = "Сбросить настройки", Location = new Point(34, 190), Size = new Size(210, 42), FlatStyle = FlatStyle.Flat, BackColor = Purple, ForeColor = Color.White, Font = new Font("Segoe UI", 10, FontStyle.Bold) };
+                reset.FlatAppearance.BorderSize = 0;
+                reset.Click += (_, _) { config.InterfaceSounds = false; config.ShowCatBackground = true; config.WindowOpacity = 100; SaveConfig(); Opacity = 1; content.BackgroundImage = LoadCatBackground(); SelectTab("Настройки"); };
+                content.Controls.Add(reset);
+                break;
+            default:
+                AddText("KITOREDUX  •  VERSION 1.0.0", 92, 13);
+                AddText("Отдельное визуальное приложение Windows. Не внедряется в игру, не читает память игры и не меняет игровой процесс.", 145, 11);
+                break;
+        }
+    }
+
+    private void AddText(string text, int y, int size, bool bold = false)
+    {
+        content.Controls.Add(new Label { Text = text, AutoSize = true, MaximumSize = new Size(680, 0), Location = new Point(34, y), ForeColor = Color.FromArgb(235, 226, 246), Font = new Font("Segoe UI", size, bold ? FontStyle.Bold : FontStyle.Regular), BackColor = Color.Transparent });
+    }
+
+    private void AddInfoCard(string heading, string body, int y)
+    {
+        var card = new Panel { Location = new Point(32, y), Size = new Size(570, 96), BackColor = Panel };
+        var h = new Label { Text = heading, AutoSize = true, Location = new Point(16, 12), ForeColor = Color.FromArgb(194, 160, 255), Font = new Font("Segoe UI", 9, FontStyle.Bold) };
+        var b = new Label { Text = body, AutoSize = true, Location = new Point(16, 36), ForeColor = Color.White, Font = new Font("Segoe UI", 10) };
+        card.Controls.Add(h); card.Controls.Add(b); content.Controls.Add(card);
+    }
+
+    private void AddToggle(string label, bool initial, Action<bool> changed)
+    {
+        var check = new CheckBox { Text = label, Checked = initial, AutoSize = true, Location = new Point(36, 145), ForeColor = Color.White, BackColor = Color.Transparent, Font = new Font("Segoe UI", 11) };
+        check.CheckedChanged += (_, _) => changed(check.Checked);
+        content.Controls.Add(check);
+    }
+
+    private static UserConfig LoadConfig()
+    {
+        try
+        {
+            var path = Path.Combine(AppContext.BaseDirectory, "Config", "config.json");
+            if (File.Exists(path)) return JsonSerializer.Deserialize<UserConfig>(File.ReadAllText(path)) ?? new UserConfig();
+        }
+        catch { }
+        return new UserConfig();
+    }
+
+    private void SaveConfig()
+    {
+        try
+        {
+            var dir = Path.Combine(AppContext.BaseDirectory, "Config");
+            Directory.CreateDirectory(dir);
+            File.WriteAllText(Path.Combine(dir, "config.json"), JsonSerializer.Serialize(config, new JsonSerializerOptions { WriteIndented = true }));
+        }
+        catch { MessageBox.Show("Не удалось сохранить Config\\config.json", "KITOREDUX", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
     }
 
     private static Image? LoadCatBackground()
@@ -127,38 +224,8 @@ internal sealed class MainForm : Form
         const string resourceName = "KITOREDUX.Assets.cat-background.png";
         using Stream? stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(resourceName);
         if (stream is null) return null;
-        using var memory = new MemoryStream();
-        stream.CopyTo(memory);
-        memory.Position = 0;
-        using var image = Image.FromStream(memory);
-        return new Bitmap(image);
-    }
-
-    private void SelectTab(string tab)
-    {
-        pageTitle.Text = tab;
-        foreach (var pair in navButtons)
-            pair.Value.BackColor = pair.Key == tab ? Color.FromArgb(105, 61, 150) : Color.FromArgb(35, 28, 50);
-
-        foreach (Control control in contentPanel.Controls.Cast<Control>().ToArray())
-            if (!ReferenceEquals(control, pageTitle)) control.Dispose();
-
-        var description = tab switch
-        {
-            "Главная" => "Добро пожаловать в KITOREDUX.\nЭто отдельное визуальное окно настроек.",
-            "Звуки" => "Раздел звуковых настроек интерфейса.\nПараметры пока демонстрационные.",
-            "Мир" => "Раздел настроек отображения мира.\nПараметры пока демонстрационные.",
-            "Визуал" => "Настройки внешнего вида самого интерфейса.",
-            "Интерфейс" => "Горячая клавиша: F1 — скрыть или показать окно.\nEsc — закрыть приложение.",
-            _ => "KITOREDUX — отдельный визуальный overlay.\nНе внедряется в игру, не читает её память и не меняет игровой процесс."
-        };
-        var text = new Label
-        {
-            Text = description, AutoSize = true, MaximumSize = new Size(590, 0),
-            Location = new Point(32, 92), ForeColor = Color.FromArgb(225, 216, 238),
-            Font = new Font("Segoe UI", 12), BackColor = Color.Transparent
-        };
-        contentPanel.Controls.Add(text);
+        using var memory = new MemoryStream(); stream.CopyTo(memory); memory.Position = 0;
+        using var image = Image.FromStream(memory); return new Bitmap(image);
     }
 
     private void DragWindow(object? sender, MouseEventArgs e)
@@ -171,12 +238,8 @@ internal sealed class MainForm : Form
 
 internal static class NativeMethods
 {
-    [System.Runtime.InteropServices.DllImport("user32.dll")]
-    internal static extern bool RegisterHotKey(IntPtr hWnd, int id, uint fsModifiers, uint vk);
-    [System.Runtime.InteropServices.DllImport("user32.dll")]
-    internal static extern bool UnregisterHotKey(IntPtr hWnd, int id);
-    [System.Runtime.InteropServices.DllImport("user32.dll")]
-    internal static extern bool ReleaseCapture();
-    [System.Runtime.InteropServices.DllImport("user32.dll")]
-    internal static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] internal static extern bool RegisterHotKey(IntPtr hWnd, int id, uint fsModifiers, uint vk);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] internal static extern bool UnregisterHotKey(IntPtr hWnd, int id);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] internal static extern bool ReleaseCapture();
+    [System.Runtime.InteropServices.DllImport("user32.dll")] internal static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
 }

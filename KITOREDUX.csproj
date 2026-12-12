@@ -10,5 +10,7 @@
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="Assets\cat-background.png" />
+    <Content Include="Config\config.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Assets\cat-background.png" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
